@@ -34,8 +34,8 @@ export function createGestureController({
   let lastVideoTime = -1;
 
   // 平滑与防抖状态
-  let lastPalmX = null;
-  let lastPalmY = null;
+  let smoothPalmX = null;
+  let lastSmoothX = null;
   let stableGesture = '';
   let stableFrames = 0;
   let lastPinchTime = 0;
@@ -102,10 +102,10 @@ export function createGestureController({
 
       await initLandmarker();
       active = true;
-      lastPalmX = null;
-      lastPalmY = null;
+      smoothPalmX = null;
+      lastSmoothX = null;
       if (statusEl) statusEl.textContent = '手势魔法已开启';
-      onStatusToast?.('摄像头手势已开启：✊聚合 · 🖐️绽放 · 👋旋转 · 🤏拾取');
+      onStatusToast?.('摄像头手势已开启：左右挥手旋转 · ✊聚合 · 🖐️绽放 · 🤏拾取');
       loop();
       return true;
     } catch (err) {
@@ -146,9 +146,9 @@ export function createGestureController({
     clearCanvas();
 
     if (!results.landmarks || results.landmarks.length === 0) {
-      lastPalmX = null;
-      lastPalmY = null;
-      if (statusEl) statusEl.textContent = '请将手掌放入镜头内';
+      smoothPalmX = null;
+      lastSmoothX = null;
+      if (statusEl) statusEl.textContent = '请将手掌放入镜头';
       drawIdleHint();
       return;
     }
@@ -192,25 +192,31 @@ export function createGestureController({
       stableFrames = 1;
     }
 
-    // 旋转视角：跟踪掌心左右/上下移动（镜像翻转符合直觉）
+    // 纯左右丝滑拨动（EMA 低通滤除摄像头微抖 + 死区 + 限幅防瞬移，不改高度绝不晃晕）
     const mirroredX = 1 - palmCenter.x;
-    const mirroredY = palmCenter.y;
-    if (lastPalmX !== null && lastPalmY !== null) {
-      const dx = mirroredX - lastPalmX;
-      const dy = mirroredY - lastPalmY;
-      if (Math.abs(dx) > 0.004 || Math.abs(dy) > 0.004) {
-        onRotate?.(dx * 4.2, dy * 2.2);
+    if (smoothPalmX === null) {
+      smoothPalmX = mirroredX;
+      lastSmoothX = mirroredX;
+    } else {
+      smoothPalmX += (mirroredX - smoothPalmX) * 0.36;
+      const rawDx = smoothPalmX - lastSmoothX;
+      lastSmoothX = smoothPalmX;
+
+      // 捏合拾取瞬间暂停旋转，避免一捏把目标拧偏
+      const deadZone = 0.0045;
+      if (detected !== 'pinch' && Math.abs(rawDx) > deadZone) {
+        const effectiveDx = Math.sign(rawDx) * (Math.abs(rawDx) - deadZone);
+        const clampedDx = Math.max(-0.075, Math.min(0.075, effectiveDx));
+        onRotate?.(clampedDx);
       }
     }
-    lastPalmX = mirroredX;
-    lastPalmY = mirroredY;
 
     if (stableFrames >= 6) {
       if (detected === 'fist') {
-        if (statusEl) statusEl.textContent = '✊ 握拳 · 聚合圣诞树';
+        if (statusEl) statusEl.textContent = '✊ 握拳 · 聚合树影';
         onModeChange?.('tree');
       } else if (detected === 'open') {
-        if (statusEl) statusEl.textContent = '🖐️ 张掌 · 流星绽放';
+        if (statusEl) statusEl.textContent = '🖐️ 张掌 · 星河绽放';
         onModeChange?.('galaxy');
       } else if (detected === 'pinch') {
         if (statusEl) statusEl.textContent = '🤏 捏合 · 拆开惊喜';
@@ -220,7 +226,7 @@ export function createGestureController({
           onPinch?.();
         }
       } else {
-        if (statusEl) statusEl.textContent = '👋 挥手 · 旋转星河';
+        if (statusEl) statusEl.textContent = '👋 挥手 · 丝滑旋转';
       }
     }
   }

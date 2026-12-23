@@ -356,7 +356,9 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   }
 });
 
-// ================= 摄像头手势控制 =================
+// ================= 摄像头手势控制（纯左右地球仪惯性拨动，与自动公转解耦） =================
+let gestureRotVelocity = 0;
+
 const gesture = createGestureController({
   videoEl: gestureVideo,
   canvasEl: gestureCanvas,
@@ -365,10 +367,14 @@ const gesture = createGestureController({
     if (storyPhase !== 'interactive' || modal.isOpen) return;
     setSceneMode(mode, true);
   },
-  onRotate: (dx, dy) => {
+  onRotate: (dx) => {
     if (storyPhase !== 'interactive' || modal.isOpen) return;
-    magicTree.root.rotation.y += dx * 1.05;
-    camera.position.y = THREE.MathUtils.clamp(camera.position.y + dy * 1.4, -2.5, 6.2);
+    // 将平滑水平手势位移转为带物理惯性的水平旋转角速度（不改相机高度，绝不抖动回弹）
+    gestureRotVelocity = THREE.MathUtils.clamp(
+      gestureRotVelocity * 0.58 + dx * 36.0,
+      -4.6,
+      4.6
+    );
   },
   onPinch: () => {
     if (storyPhase !== 'interactive') return;
@@ -683,7 +689,19 @@ function animate() {
       heroSubtitleEl?.classList.add('auto-hidden');
     }
 
-    if (!gesture.active) {
+    // 开启摄像头手势时暂停 OrbitControls 自动公转，彻底消除与手势旋转打架；关闭手势自动恢复
+    controls.autoRotate = !gesture.active;
+
+    if (gesture.active) {
+      if (Math.abs(gestureRotVelocity) > 0.002) {
+        magicTree.root.rotation.y += gestureRotVelocity * delta;
+        // 类似拨动地球仪的丝滑指数阻尼，停手后柔和滑停
+        gestureRotVelocity *= Math.exp(-delta * 4.6);
+      } else {
+        gestureRotVelocity = 0;
+      }
+    } else {
+      gestureRotVelocity = 0;
       magicTree.root.rotation.y += delta * (currentMode === 'tree' ? 0.06 : 0.036);
     }
 
