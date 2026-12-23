@@ -7,15 +7,23 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
     />
     <title>Merry Christmas, 祎祎 · 为你点亮一棵圣诞树</title>
-    <!-- 使用国内极速镜像源加载超细思源黑体 + 奢品英文衬线 Cormorant Garamond + 优雅花体 Great Vibes -->
+    <!-- 字体改为非阻塞异步加载，开场封面与 3D 水晶星秒出、绝不干等外部字体 -->
     <link rel="preconnect" href="https://fonts.loli.net" />
     <link rel="preconnect" href="https://gstatic.loli.net" crossorigin />
     <link
-      href="https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,400&family=Great+Vibes&family=Noto+Sans+SC:wght@200;300;400;500&display=swap"
       rel="stylesheet"
+      href="https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,400&family=Great+Vibes&family=Noto+Sans+SC:wght@200;300;400;500&display=swap"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,400&family=Great+Vibes&family=Noto+Sans+SC:wght@200;300;400;500&display=swap"
+      />
+    </noscript>
   </head>
-  <body data-theme="starlight">
+  <body data-theme="starlight" style="margin: 0; background: #0b0414; color: #f6e4c4">
     <!-- 3D WebGL 主画布 -->
     <div id="scene-container"></div>
 

@@ -13,9 +13,7 @@ import { createWinterAuroraWorld } from './scene/createWinterAuroraWorld.js';
 import { createTreeDecorationsSystem } from './scene/createTreeDecorations.js';
 import { createOrnamentsSystem } from './scene/createOrnaments.js';
 import { createFireworksSystem } from './scene/createFireworksAndText.js';
-import { createRomanticPhotoDataUrl } from './scene/textures.js';
 import { createChristmasAudio } from './audio/christmasAudio.js';
-import { createGestureController } from './interaction/gestureControl.js';
 import { createModalSystem } from './ui/modalView.js';
 
 // ================= DOM 引用 =================
@@ -145,18 +143,30 @@ const treeDecorations = createTreeDecorationsSystem(magicTree.root, magicTree.br
 const ornaments = createOrnamentsSystem(magicTree.root, GIFT_CONFIG, magicTree.branchTips);
 const fireworks = createFireworksSystem(scene);
 
-// 提前预热编译全部 3D 材质与 Shader（防止拍立得、珠宝挂饰与丝绒礼盒首次显现时触发 GPU 首帧卡顿！）
-(() => {
-  const prevVis = [];
-  scene.traverse((obj) => {
-    prevVis.push([obj, obj.visible]);
-    obj.visible = true;
-  });
-  renderer.compile(scene, camera);
-  prevVis.forEach(([obj, v]) => {
-    obj.visible = v;
-  });
-})();
+// 让首帧 3D 水晶星与开场封面零等待先上屏，再在后台静默预热 GPU Shader 并错峰预加载 9 张照片
+let precompiled = false;
+function scheduleBackgroundWarmup() {
+  if (precompiled) return;
+  precompiled = true;
+  const runWarmup = () => {
+    const prevVis = [];
+    scene.traverse((obj) => {
+      prevVis.push([obj, obj.visible]);
+      obj.visible = true;
+    });
+    renderer.compile(scene, camera);
+    prevVis.forEach(([obj, v]) => {
+      obj.visible = v;
+    });
+    ornaments.preloadPhotos();
+  };
+  if ('requestIdleCallback' in window) {
+    window.requestIdleCallback(runWarmup, { timeout: 1200 });
+  } else {
+    window.setTimeout(runWarmup, 420);
+  }
+}
+requestAnimationFrame(() => requestAnimationFrame(scheduleBackgroundWarmup));
 
 let currentMode = 'tree';
 let currentMorph = 0.0;
@@ -356,39 +366,57 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   }
 });
 
-// ================= 摄像头手势控制（纯左右地球仪惯性拨动，与自动公转解耦） =================
+// ================= 摄像头手势控制（按需动态懒加载，绝不拖慢首屏加载！） =================
 let gestureRotVelocity = 0;
+let gesture = null;
+let gestureLoading = false;
 
-const gesture = createGestureController({
-  videoEl: gestureVideo,
-  canvasEl: gestureCanvas,
-  statusEl: gestureStatusText,
-  onModeChange: (mode) => {
-    if (storyPhase !== 'interactive' || modal.isOpen) return;
-    setSceneMode(mode, true);
-  },
-  onRotate: (dx) => {
-    if (storyPhase !== 'interactive' || modal.isOpen) return;
-    // 将平滑水平手势位移转为带物理惯性的水平旋转角速度（不改相机高度，绝不抖动回弹）
-    gestureRotVelocity = THREE.MathUtils.clamp(
-      gestureRotVelocity * 0.58 + dx * 36.0,
-      -4.6,
-      4.6
-    );
-  },
-  onPinch: () => {
-    if (storyPhase !== 'interactive') return;
-    if (modal.isOpen) {
-      modal.close();
-      return;
-    }
-    const closest = findCenterMostInteractable();
-    if (closest) {
-      openInteractable(closest);
-    }
-  },
-  onStatusToast: (msg) => showToast(msg, 3400),
-});
+async function ensureGestureController() {
+  if (gesture) return gesture;
+  if (gestureLoading) return null;
+  gestureLoading = true;
+  gestureStatusText.textContent = '加载手势引擎...';
+  try {
+    const { createGestureController } = await import('./interaction/gestureControl.js');
+    gesture = createGestureController({
+      videoEl: gestureVideo,
+      canvasEl: gestureCanvas,
+      statusEl: gestureStatusText,
+      onModeChange: (mode) => {
+        if (storyPhase !== 'interactive' || modal.isOpen) return;
+        setSceneMode(mode, true);
+      },
+      onRotate: (dx) => {
+        if (storyPhase !== 'interactive' || modal.isOpen) return;
+        // 将平滑水平手势位移转为带物理惯性的水平旋转角速度（不改相机高度，绝不抖动回弹）
+        gestureRotVelocity = THREE.MathUtils.clamp(
+          gestureRotVelocity * 0.58 + dx * 36.0,
+          -4.6,
+          4.6
+        );
+      },
+      onPinch: () => {
+        if (storyPhase !== 'interactive') return;
+        if (modal.isOpen) {
+          modal.close();
+          return;
+        }
+        const closest = findCenterMostInteractable();
+        if (closest) {
+          openInteractable(closest);
+        }
+      },
+      onStatusToast: (msg) => showToast(msg, 3400),
+    });
+    return gesture;
+  } catch (err) {
+    console.warn('Gesture module load error:', err);
+    showToast('手势模块加载失败，可继续使用触屏/鼠标畅玩', 3000);
+    return null;
+  } finally {
+    gestureLoading = false;
+  }
+}
 
 function findCenterMostInteractable() {
   const proj = new THREE.Vector3();
@@ -411,6 +439,7 @@ function findCenterMostInteractable() {
 
 // ================= 开场触发与重播 =================
 function beginStorySequence() {
+  ornaments.preloadPhotos();
   modal.close();
   openingOverlay.classList.add('dismissed');
   hudLayer.classList.add('hidden');
@@ -458,7 +487,7 @@ btnMusic.addEventListener('click', () => {
 });
 
 btnGesture.addEventListener('click', async () => {
-  if (gesture.active) {
+  if (gesture?.active) {
     gesture.stop();
     gesturePanel.classList.add('hidden');
     btnGesture.classList.remove('active');
@@ -466,7 +495,8 @@ btnGesture.addEventListener('click', async () => {
   } else {
     gesturePanel.classList.remove('hidden');
     btnGesture.classList.add('active');
-    const ok = await gesture.start();
+    const ctrl = await ensureGestureController();
+    const ok = ctrl ? await ctrl.start() : false;
     if (!ok) {
       gesturePanel.classList.add('hidden');
       btnGesture.classList.remove('active');
@@ -475,7 +505,7 @@ btnGesture.addEventListener('click', async () => {
 });
 
 btnCloseGesture.addEventListener('click', () => {
-  gesture.stop();
+  gesture?.stop();
   gesturePanel.classList.add('hidden');
   btnGesture.classList.remove('active');
 });
@@ -690,9 +720,10 @@ function animate() {
     }
 
     // 开启摄像头手势时暂停 OrbitControls 自动公转，彻底消除与手势旋转打架；关闭手势自动恢复
-    controls.autoRotate = !gesture.active;
+    const isGestureOn = Boolean(gesture?.active);
+    controls.autoRotate = !isGestureOn;
 
-    if (gesture.active) {
+    if (isGestureOn) {
       if (Math.abs(gestureRotVelocity) > 0.002) {
         magicTree.root.rotation.y += gestureRotVelocity * delta;
         // 类似拨动地球仪的丝滑指数阻尼，停手后柔和滑停

@@ -64,7 +64,6 @@ export function createOrnamentsSystem(parentGroup, config, branchTips = []) {
       roughness: 0.45,
       metalness: 0.04,
     });
-    loadTextureIntoMaterial(textureLoader, initialSrc, photoMat);
 
     const picGeom = new THREE.PlaneGeometry(0.89, 0.91);
     const picFront = new THREE.Mesh(picGeom, photoMat);
@@ -346,6 +345,21 @@ export function createOrnamentsSystem(parentGroup, config, branchTips = []) {
     interactables.push(meta);
   });
 
+  let photosPreloaded = false;
+  function preloadPhotos() {
+    if (photosPreloaded) return;
+    photosPreloaded = true;
+    // 错峰分批柔和加载 9 张照片，避免首屏并发抢占手机网络带宽
+    photoItems.forEach((item, idx) => {
+      window.setTimeout(() => {
+        const src = item.data._resolvedUrl || item.data.url;
+        if (src) {
+          loadTextureIntoMaterial(textureLoader, src, item.photoMat);
+        }
+      }, idx * 85);
+    });
+  }
+
   function updatePhotoImage(photoId, newUrl, customTitle) {
     const item = photoItems.find((p) => p.id === photoId);
     if (!item) return;
@@ -537,6 +551,7 @@ export function createOrnamentsSystem(parentGroup, config, branchTips = []) {
     photoItems,
     letterItems,
     giftItems,
+    preloadPhotos,
     updatePhotoImage,
     triggerGiftOpen,
     resetGifts,
