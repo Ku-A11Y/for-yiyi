@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Merry Christmas, 祎祎 · 为你点亮一棵圣诞树</title>
+    <!-- 使用国内极速镜像源加载超细思源黑体 + 奢品英文衬线 Cormorant Garamond + 优雅花体 Great Vibes -->
+    <link rel="preconnect" href="https://fonts.loli.net" />
+    <link rel="preconnect" href="https://gstatic.loli.net" crossorigin />
+    <link
+      href="https://fonts.loli.net/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,400&family=Great+Vibes&family=Noto+Sans+SC:wght@200;300;400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body data-theme="starlight">
+    <!-- 3D WebGL 主画布 -->
+    <div id="scene-container"></div>
+
+    <!-- 高定暗紫奢品大片开场封面（参考图 1 秩序感 + 正中央透显真实 3D 水晶八角星） -->
+    <div
+      id="opening-overlay"
+      class="opening-overlay"
+      role="button"
+      tabindex="0"
+      aria-label="轻点任意处点亮圣诞树"
+    >
+      <!-- 顶部三栏极细眉标 -->
+      <header class="opening-topbar">
+        <div class="opening-meta-col left">
+          <span>Christmas Eve</span>
+          <span>Winter Edition</span>
+        </div>
+        <div class="opening-meta-col center">
+          <span id="opening-top-center">认识你的第 226 天</span>
+          <span>二零二六 · 平安夜礼呈</span>
+        </div>
+        <div class="opening-meta-col right">
+          <span>To Yiyi</span>
+          <span>From Kuxin</span>
+        </div>
+      </header>
+
+      <!-- 中上部香槟烫金主标题区 -->
+      <section class="opening-hero-brand">
+        <h1 class="opening-brand-en">Merry Christmas</h1>
+        <p class="opening-brand-cn">致 祎 祎</p>
+        <p id="opening-title" class="opening-brand-sub">为你点亮一棵圣诞树 · 2026.12.24</p>
+      </section>
+
+      <!-- 中央 3D 水晶八角星专属展台留白（真实 3D 水晶星精准悬浮于此处） -->
+      <div class="opening-star-stage" aria-hidden="true"></div>
+
+      <!-- 底部仪式感对称落款 + K & Y 烫金专属徽章 -->
+      <footer class="opening-footer">
+        <p id="opening-subtitle" class="opening-tap-hint">
+          轻点任意处开启 · 建议打开声音
+        </p>
+
+        <div class="opening-signature-row">
+          <div class="opening-sig-side right-align">
+            <span class="sig-cn">致 祎 祎</span>
+            <span class="sig-en">To Yiyi</span>
+          </div>
+
+          <div class="opening-monogram" aria-label="K & Y 专属印记">
+            <svg viewBox="0 0 64 64" fill="none">
+              <circle cx="32" cy="32" r="29" stroke="url(#goldRing)" stroke-width="0.9" opacity="0.85" />
+              <circle cx="32" cy="32" r="24.5" stroke="url(#goldRing)" stroke-width="0.45" opacity="0.45" />
+              <defs>
+                <linearGradient id="goldRing" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#f7e7c8" />
+                  <stop offset="0.5" stop-color="#d8b582" />
+                  <stop offset="1" stop-color="#f3dfc0" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <span class="monogram-letters">K<i>&amp;</i>Y</span>
+          </div>
+
+          <div class="opening-sig-side left-align">
+            <span class="sig-cn">第 226 天</span>
+            <span class="sig-en">Day 226</span>
+          </div>
+        </div>
+
+        <p class="opening-fineprint">
+          FOR EVERY WINTER NIGHT WITH YOU · MAY ALL GENTLE STARLIGHT FALL UPON YIYI · CHRISTMAS EVE 2026 · FROM KUXIN
+        </p>
+      </footer>
+    </div>
+
+    <!-- 剧情过场字幕层（展示 / 许愿 / 愿望会被星星听见） -->
+    <div id="story-layer" class="story-layer">
+      <div id="story-merry" class="story-merry hidden">
+        <div class="story-merry-script">Merry Christmas</div>
+        <div id="story-merry-sub" class="story-merry-sub">
+          认识你的第 226 天 · 平安夜快乐，祎祎
+        </div>
+      </div>
+      <div id="story-caption" class="story-caption hidden"></div>
+    </div>
+
+    <!-- 主界面 Apple Liquid Glass 极简悬浮 HUD -->
+    <div id="hud-layer" class="hud-layer hidden">
+      <header class="hero-header">
+        <p id="hero-subtitle" class="hero-top-hint">
+          点击树间照片、情书与礼盒 · 拖动旋转欣赏
+        </p>
+      </header>
+
+      <!-- 右上角 Liquid Glass 圆形液态玻璃按钮 -->
+      <div class="top-right-actions">
+        <button
+          id="btn-replay"
+          class="glass-circle-btn"
+          type="button"
+          title="重播点亮动画"
+          aria-label="重播点亮动画"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M3 3v5h5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <button
+          id="btn-music"
+          class="glass-circle-btn active"
+          type="button"
+          title="圣诞音乐开关"
+          aria-label="圣诞音乐开关"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M9 18V5l12-2v13" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="6" cy="18" r="3" />
+            <circle cx="18" cy="16" r="3" />
+          </svg>
+        </button>
+        <button
+          id="btn-gesture"
+          class="glass-circle-btn"
+          type="button"
+          title="开启摄像头手势交互"
+          aria-label="开启摄像头手势交互"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path
+              d="M18 11V6a1.5 1.5 0 0 0-3 0v4m0-5a1.5 1.5 0 0 0-3 0v5m0-4a1.5 1.5 0 0 0-3 0v6m0-3a1.5 1.5 0 0 0-3 0v5.5a6.5 6.5 0 0 0 13 0V11a1.5 1.5 0 0 0-1-1.41Z"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 顶部液态轻提示气泡 -->
+      <div id="status-toast" class="status-toast" aria-live="polite"></div>
+
+      <!-- 右下角摄像头手势骨骼迷你浮窗 -->
+      <aside id="gesture-panel" class="gesture-panel hidden">
+        <div class="gesture-panel-header">
+          <span class="gesture-dot"></span>
+          <span id="gesture-status-text">等待手势</span>
+          <button id="btn-close-gesture" class="gesture-close-btn" type="button" title="关闭手势">
+            ×
+          </button>
+        </div>
+        <div class="gesture-canvas-wrap">
+          <video id="gesture-video" playsinline muted autoplay class="hidden-video"></video>
+          <canvas id="gesture-canvas" width="220" height="170"></canvas>
+        </div>
+        <div class="gesture-legend">
+          <span>✊ 聚合</span>
+          <span>🖐️ 绽放</span>
+          <span>👋 旋转</span>
+          <span>🤏 拾取</span>
+        </div>
+      </aside>
+
+      <!-- 底部 Apple Liquid Glass 极简胶囊栏 -->
+      <nav class="bottom-dock" aria-label="场景控制栏">
+        <button
+          id="btn-mode-toggle"
+          class="dock-btn"
+          type="button"
+          title="切换：圣诞树 / 星河绽放"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path
+              d="M12 2.5 14.3 8.2 20.5 9l-4.7 4 1.4 6.2L12 15.9 6.8 19.2 8.2 13 3.5 9l6.2-.8L12 2.5Z"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span id="mode-toggle-label">星河绽放</span>
+        </button>
+
+        <span class="dock-divider" aria-hidden="true"></span>
+
+        <button id="btn-gifts-drawer" class="dock-btn" type="button" title="查看礼物与来信">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="3.5" y="9" width="17" height="11.5" rx="2" />
+            <path d="M2.5 9h19v-2a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 7v2Z" />
+            <path d="M12 5.5v15" />
+            <path d="M12 5.5c-1.5-2.6-4.8-2.6-4.8-.6 0 1.4 2.4.6 4.8.6Z" />
+            <path d="M12 5.5c1.5-2.6 4.8-2.6 4.8-.6 0 1.4-2.4.6-4.8.6Z" />
+          </svg>
+          <span>礼物与信</span>
+        </button>
+
+        <span class="dock-divider" aria-hidden="true"></span>
+
+        <button id="btn-photo-manager" class="dock-btn" type="button" title="浏览回忆相册">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+            <circle cx="8.5" cy="9.5" r="1.4" />
+            <path d="m21 15.5-4.8-4.5-4.7 4.5-2.7-2.4L3 18" stroke-linejoin="round" />
+          </svg>
+          <span>回忆相册</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- 互动详情弹窗层 -->
+    <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div id="modal-content" class="modal-content"></div>
+    </div>
+
+    <input id="photo-upload-input" type="file" accept="image/*" multiple class="sr-only" />
+    <input id="music-upload-input" type="file" accept="audio/*" class="sr-only" />
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

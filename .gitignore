@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.vscode/
+
+# 忽略本地开发期参考素材，不推送到公网仓库
+参考/
+参考.mp4
+参考2.mp4
+*.mp4
